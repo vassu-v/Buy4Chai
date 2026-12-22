@@ -8,9 +8,11 @@
 
 ## Before You Read — The Core Constraint
 
-Buy4Chai is a **fully static website**. No server. No backend. No database.
+Buy4Chai is a **static website**. No database, and nothing to keep running.
 
-This one constraint determines everything about how gateways work here. It rules out some integrations (anything needing secret keys or server-side API calls) and shapes how we handle amounts, verification, and UPI.
+UPI, manual payment links and Dodo need no server at all. **Razorpay is the one exception:** its orders can only be created with a secret key, so the repo includes two small serverless functions in `api/`. They run on Vercel and are only used by the Razorpay gateway. If you don't use Razorpay, you can ignore them.
+
+This shapes how gateways work here: secret keys never go in the page or in `chai.config.js`, and a gateway should only use a server when it has no other way.
 
 ---
 
@@ -102,7 +104,7 @@ export default {
 
 ### Tier 2 — Dynamic SDK (Full API)
 
-**What you need:** API access and a public/client key from your gateway.
+**What you need:** API access and a public/client key from your gateway. Razorpay also needs [two environment variables](#razorpay-tier-2--dynamic-sdk).
 
 **What you can do:** Accept any amount including custom amounts. Full UX control.
 
@@ -266,7 +268,8 @@ export const gatewayCapabilities = {
   requiresPresetLinks: true | false,
 
   // How does verification work?
-  verificationType: "client" | "redirect" | "none",
+  // "server" = a serverless function checks the payment signature
+  verificationType: "server" | "client" | "redirect" | "none",
 
   // What tier is this gateway?
   tier: 0 | 1 | 2 | 3,
@@ -280,6 +283,9 @@ export async function initPayment(amount, config) {
   // amount: Amount in smallest currency unit (paise for INR — ₹100 = 10000)
   // config: Full chai.config.js object
   // Returns: Promise — resolves on success, rejects on failure or cancel
+  // If verificationType is "server", resolve only after the server has verified the payment.
+  // The thank-you screen is shown as soon as this resolves.
+  // On cancel, reject with new Error("Payment cancelled by user") so no error is shown.
 }
 ```
 
@@ -317,14 +323,33 @@ export function getUPIUrl(amount, config) {
 export const gatewayCapabilities = {
   supportsCustomAmount: true,
   requiresPresetLinks: false,
-  verificationType: "client",
+  verificationType: "server",
   tier: 2,
 };
 ```
 
-**What you need:** Razorpay account → Dashboard → API Keys → Key ID (starts with `rzp_live_` or `rzp_test_`). Never use the Key Secret.
+**What you need:** A Razorpay account, its Key ID and Key Secret (Dashboard → Account & Settings → API Keys), and a deployment on Vercel.
 
-**Known limitation:** Without a backend, we cannot create an `order_id` before opening checkout. Payments go through and land in your account, but server-side signature verification is not possible. For a voluntary tip tool, this is acceptable.
+**Why it needs a server:** Razorpay [automatically refunds payments made without an `order_id`](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/troubleshooting-faqs/), and an order can only be created with the Key Secret.
+
+**How it works:**
+1. The page asks `/api/razorpay-order` to create an order for the chosen amount.
+2. Checkout opens with that `order_id`.
+3. After payment, `/api/razorpay-verify` checks the signature. The thank-you screen shows only if it is valid.
+
+**Set it up on Vercel:**
+1. Open your project → Settings → Environment Variables.
+2. Add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`. Mark the secret as Sensitive.
+3. Redeploy. New variables only apply to new deployments.
+4. In the Razorpay Dashboard, keep payment capture on automatic (the default). Payments that are never captured are also refunded.
+
+Use the same Key ID here and in `gatewayKey`. Test keys (`rzp_test_`) and live keys (`rzp_live_`) each have their own secret. Never put the secret in `chai.config.js`, in a commit, or in a variable that starts with `VITE_`, because Vite puts those in the public page.
+
+**Without the setup:** On GitHub Pages, or with the variables missing, checkout does not open. The supporter sees a short message pointing to UPI or a payment link, and nothing is charged. On a host without serverless functions, use UPI, manual links or Dodo instead.
+
+**Limits:** 1.00 to 1,00,000.00 per payment, in INR, USD, EUR, GBP, AUD, CAD, SGD or AED. Change them at the top of `api/razorpay-order.js`. Currencies other than INR need international payments enabled on your Razorpay account.
+
+**Testing locally:** The default key `rzp_test_XXXXXXXXXXXX` simulates a payment with no server. `npm run dev` does not run `api/`, so to try real test keys use a Vercel preview deployment or `vercel dev`. `npm test` runs the tests with Razorpay mocked.
 
 **Config:**
 ```js
@@ -335,7 +360,7 @@ currency: "INR",
 suggestedAmounts: [50, 100, 250, 500],
 ```
 
-**Implementation:** See `src/gateways/razorpay.js` — fully commented.
+**Implementation:** See `src/gateways/razorpay.js`, `api/razorpay-order.js` and `api/razorpay-verify.js` — fully commented.
 
 ---
 
@@ -475,7 +500,7 @@ Does it require a backend/server API call?
 
 | Gateway | Tier | Custom Amt | Verification | India | Global | Status |
 |---------|------|-----------|--------------|-------|--------|--------|
-| Razorpay SDK | 2 | ✅ | Client | ✅ | ✅* | Shipped |
+| Razorpay SDK | 2 | ✅ | Server | ✅ | ✅* | Shipped |
 | Dodo Static | 1 | ❌ | Redirect | ❌ | ✅ | Shipped |
 | UPI Direct | 3 | ✅ | ❌ None | ✅ | ❌ | Shipped |
 | Manual Links | 0 | ❌ | ❌ None | ✅ | ✅ | Shipped |
@@ -491,7 +516,7 @@ Does it require a backend/server API call?
 
 ## Part 9 — Future Architecture (Planned, Not Built)
 
-Buy4Chai is currently 100% static. This section documents the planned path for developers who eventually need more.
+Buy4Chai is static apart from the Razorpay functions in `api/`. This section documents the planned path for developers who eventually need more.
 
 ### Phase 2: Optional Webhook Support (Planned)
 
@@ -518,7 +543,7 @@ The gateway contract is designed to be forward-compatible with this. `initPaymen
 
 ### Phase 3: Verified Gateways (Future)
 
-Some integrations require a server-side session before checkout (Stripe PaymentIntent, Razorpay order_id). These will be supported via optional serverless functions but will never be required for the base static deployment.
+Some integrations require a server-side session before checkout. Razorpay already works this way, through the functions in `api/`. Others (such as Stripe PaymentIntent) can follow the same pattern. These functions stay optional: the page itself will always deploy as a static site.
 
 ---
 
@@ -553,7 +578,7 @@ File: src/gateways/[name].js
 Export 1 (required): gatewayCapabilities object
   supportsCustomAmount: boolean
   requiresPresetLinks: boolean
-  verificationType: "client" | "redirect" | "none"
+  verificationType: "server" | "client" | "redirect" | "none"
   tier: 0 | 1 | 2 | 3
 
 Export 2 (required): async function initPayment(amount, config)
@@ -565,7 +590,7 @@ Export 3 (optional, redirect gateways): function checkReturn()
   Returns "success" | "failed" | null
 
 REFERENCE IMPLEMENTATIONS:
-Tier 2 (Dynamic SDK): src/gateways/razorpay.js
+Tier 2 (Dynamic SDK): src/gateways/razorpay.js (it also uses api/ because Razorpay requires server-side orders; do not add that unless your gateway requires it too)
 Tier 1 (Static Product): src/gateways/dodo.js
 Tier 0 (Manual Links): src/gateways/manual-links.js
 Tier 3 (UPI): src/gateways/upi-direct.js

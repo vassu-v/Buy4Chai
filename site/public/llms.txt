@@ -13,7 +13,7 @@ Buy4Chai is an open-source tip jar alternative for developers in countries where
 
 - 0% platform fees — you keep everything your supporters send
 - Supports Razorpay, Dodo Payments, and UPI Direct out of the box
-- No backend required — 100% static, deploy anywhere
+- Static site, deploy anywhere. Razorpay also needs two small serverless functions (included, runs on Vercel)
 - MIT License — fork and own it forever
 - Built for Indian developers and devs in Stripe-restricted countries
 - 12+ GitHub stars, 7.6K Reddit views, active community

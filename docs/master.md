@@ -114,15 +114,15 @@ MVP is the smallest thing that proves the end-to-end flow works and can be put i
 | Protected Setup | Password-gated wizard (`/#setup?key=...`) with "Setup Lockdown" feature. |
 | Profile block | High-res avatar, Name, bold Bio, and Social links. |
 | Support Menu | Refined overlay with presets, custom amounts, and currency swapping. |
-| Payment gateway | Razorpay AND Dodo Payments fully integrated. Client-side checkout. |
+| Payment gateway | Razorpay AND Dodo Payments fully integrated. Razorpay uses two small serverless functions for its order and signature check. |
 | Thank-you | Custom animated thank-you section post-payment. |
 | Badge | High fidelity, realistic Chai glass SVG + markdown snippet |
 | Config | `chai.config.js` — single file controlling everything. |
-| Deployment | Fully static. Works on Vercel, GitHub Pages, Netlify. |
+| Deployment | Static. Works on Vercel, GitHub Pages, Netlify. The Razorpay gateway needs Vercel. |
 
 ### What is explicitly excluded
 
-- Any backend / serverless function (maintaining zero-infra cost)
+- Any backend beyond the two Razorpay functions in `api/` (maintaining zero-infra cost)
 - Analytics / Payment history (respecting privacy & static nature)
 - Multi-language support (English only for now)
 
@@ -235,16 +235,16 @@ export default {
 ```
 
 ### Static build requirement
-The page must build as a fully static site (via Vite). No Node.js server, no backend, no database. This enables:
+The page must build as a fully static site (via Vite). No database, and no server except the optional Razorpay functions in `api/`. This enables:
 - GitHub Pages (free, zero config)
 - Vercel (auto-detects, free tier)
 - Netlify (auto-detects, free tier)
 - Any static host
 
-### No backend, ever (MVP and v1)
-Razorpay's client-side checkout works with a public key only. No order creation API call is needed for the basic flow. This keeps deployment dead simple.
+### No backend, except where a gateway forces it
+UPI, manual links and Dodo work with public values only, so they need no server.
 
-The tradeoff: we cannot verify payments server-side. This is acceptable for a voluntary support tool — it's not an e-commerce checkout. Document this limitation clearly.
+Razorpay does need one. It automatically refunds payments made without an `order_id`, and orders can only be created with the Key Secret. Two small Vercel functions in `api/` create the order and verify the payment signature. If they are not set up, the page refuses to open checkout instead of taking a payment that would be refunded.
 
 ---
 
@@ -304,7 +304,8 @@ Every non-obvious decision made during design, and why.
 | In-app Setup Wizard | CLI Tool | CLI limits deployment options and forces local dev. Web UI is completely frictionless. |
 | Fork-and-deploy | Hosted platform | No infra cost, no regulatory risk, stays fully open source. |
 | Razorpay default | PayPal, Cashfree | Most widely adopted by Indian devs, handles international cards natively. |
-| Public key only | Serverless function | Eliminates backend requirement entirely, stays static. |
+| Public keys only in the config | Secret in the config | The config is public. The Razorpay secret stays in Vercel environment variables. |
+| Serverless functions for Razorpay | Client-only checkout | Razorpay refunds payments made without an order ID, so client-only checkout does not work. |
 | JS Config | JSON or .env | JS allows comments, which are documentation for non-technical users. |
 
 ---

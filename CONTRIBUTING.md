@@ -31,7 +31,7 @@ Before writing a single line, read these two things:
 - `docs/master.md` — the why behind every decision
 - `docs/gateway.md` — the contract every gateway must follow
 
-Buy4Chai is **fully static**. No backend, no server, no secret keys — ever. If your contribution requires any of those, it's out of scope for now. Keep friction low, keep it forkable, keep it yours.
+Buy4Chai is a **static site**. The one exception is `api/`: two small serverless functions Razorpay needs to create and verify orders. Secret keys only ever live in environment variables there, never in the page, the config or a commit. Other gateways should work without a server. Keep friction low, keep it forkable, keep it yours.
 
 ---
 
@@ -53,7 +53,7 @@ npm run dev
 # Setup wizard:    http://localhost:3000/#setup?key=chai123
 ```
 
-That's it. No environment variables needed to run locally. The test Razorpay key (`rzp_test_`) auto-simulates a successful payment so you can test the full flow without a real key.
+That's it. No environment variables needed to run locally. The placeholder Razorpay key (`rzp_test_XXXXXXXXXXXX`) auto-simulates a successful payment so you can test the full flow without a real key.
 
 ---
 
@@ -61,6 +61,7 @@ That's it. No environment variables needed to run locally. The test Razorpay key
 
 ```
 Buy4Chai/
+├── api/                   ← Razorpay order + verify functions (Vercel)
 ├── src/
 │   ├── gateways/          ← One file per payment gateway
 │   │   ├── razorpay.js    ← Reference implementation (read this first)
@@ -157,7 +158,8 @@ Beyond that:
 - [ ] Supporter page renders correctly in both light and dark mode
 - [ ] Setup wizard still generates valid `chai.config.js` output
 - [ ] If you added a gateway — `gatewayCapabilities` is exported and documented in `docs/gateway.md`
-- [ ] No secret keys, no backend calls, no localStorage usage anywhere
+- [ ] `npm test` passes
+- [ ] No secret keys in the page or config, no backend calls outside `api/`, no localStorage usage anywhere
 - [ ] No unicode characters (curly quotes, arrows) inside JSX text nodes — use HTML entities or ASCII
 - [ ] CSS theming uses CSS variables (`var(--text-primary)`) not hardcoded colors or Tailwind `dark:` classes
 

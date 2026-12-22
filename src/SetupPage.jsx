@@ -398,6 +398,13 @@ function GatewayStep({ data, set, errors }) {
               <li>Copy the <strong>Key ID</strong>.</li>
               <li className="text-red-500 font-bold italic">Never share or paste your Key Secret here!</li>
             </ol>
+            <p className="mt-3">
+              <strong>One more step on Vercel:</strong> Razorpay refunds payments that have no order ID, and creating one needs a server.
+              In your Vercel project, open <strong>Settings</strong>, then <strong>Environment Variables</strong>, add{' '}
+              <code className="bg-black/10 px-1 rounded">RAZORPAY_KEY_ID</code> and{' '}
+              <code className="bg-black/10 px-1 rounded">RAZORPAY_KEY_SECRET</code>, then redeploy.
+              Until then the Razorpay button will not take payments. UPI, manual links and Dodo need no server.
+            </p>
           </InfoBox>
         ) : (
           <InfoBox icon={Zap} color="blue" title="How to get your Dodo Product ID">
@@ -413,7 +420,7 @@ function GatewayStep({ data, set, errors }) {
         <InfoBox icon={AlertTriangle} color="amber" title="Security Warning">
           Buy4Chai is a static site. This means your config file is public.
           <strong> Only ever use Public/Client keys.</strong> If a gateway asks for a "Secret" or "Private" key,
-          do NOT put it in this project.
+          do NOT put it in your config or commit it.
         </InfoBox>
       </div>
 
@@ -570,6 +577,9 @@ function ConfigStep({ data }) {
   if (data.gateway === 'manual-links') {
     outputArr.push(`  paymentLinks: ${JSON.stringify(data.paymentLinks, null, 2)},`);
   } else {
+    if (data.gateway === 'razorpay') {
+      outputArr.push('  // Razorpay also needs RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET set on Vercel');
+    }
     outputArr.push(`  gatewayKey: "${data.gatewayKey}",`);
   }
 

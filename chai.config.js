@@ -47,6 +47,9 @@ export default {
   /**
    * IMPORTANT: Use PUBLIC Keys only.
    * This file is visible to everyone once deployed.
+   *
+   * Razorpay also needs RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET set as environment
+   * variables on Vercel. See docs/gateway.md. Never put the secret in this file.
    */
   gatewayKey: "rzp_test_XXXXXXXXXXXX",
 

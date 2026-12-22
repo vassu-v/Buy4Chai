@@ -90,7 +90,7 @@ A 6-step gated wizard for 0-code configuration.
 
 ## 4. Key UX Decisions
 
-1. **No Backend**: The entire UI is static. The payment gateway SDKs (Razorpay checkout.js or Dodo redirects) are loaded lazily on the client.
+1. **Static UI**: The entire UI is static. Only Razorpay calls a serverless function (see `gateway.md`). The payment gateway SDKs (Razorpay checkout.js or Dodo redirects) are loaded lazily on the client.
 2. **Error Handling**: 
    - Network/API errors are shown inline above the payment button.
    - User cancellations (e.g., closing the Razorpay modal) are caught silently and do not show red errors.

@@ -41,7 +41,7 @@ If you're a developer outside the US/UK/EU, you've probably run into this:
 
 The problem isn't accepting tips. It's that every tipping platform is built around one payment rail, and that rail usually isn't available where you live.
 
-Buy4Chai is just a static site. The payment gateway is whatever works in your country. Plug in your gateway, deploy once, and it runs.
+Buy4Chai is a static site. Razorpay is the only gateway that also uses a tiny serverless function, which is included. The payment gateway is whatever works in your country. Plug in your gateway, deploy once, and it runs.
 
 ---
 
@@ -53,12 +53,12 @@ The project defines a **Gateway Contract** in [`docs/gateway.md`](./docs/gateway
 
 - **Tier 1 (Redirect)** - for any gateway that provides a hosted checkout URL
 - **Tier 2 (SDK)** - for any gateway with a JavaScript SDK
-- 100% static, no backend, public keys only
+- Static by default. Only public keys go in the config
 
 To add a gateway, paste this prompt into Claude, Cursor, Copilot, or whichever AI tool you use, along with your gateway's documentation:
 
 ```
-"Read `docs/gateway.md` and the attached documentation for [Gateway Name]. Follow the architectural best practices and the 'Gateway Contract' defined in `docs/gateway.md`. Decide whether to follow the Tier 1 (Redirect) or Tier 2 (SDK) flow based on the provided docs. Implement `src/gateways/[name].js` ensuring 100% static compliance and zero-backend logic."
+"Read `docs/gateway.md` and the attached documentation for [Gateway Name]. Follow the architectural best practices and the 'Gateway Contract' defined in `docs/gateway.md`. Decide whether to follow the Tier 1 (Redirect) or Tier 2 (SDK) flow based on the provided docs. Implement `src/gateways/[name].js` with no backend logic and no secret keys."
 ```
 
 > [!TIP]
@@ -104,6 +104,18 @@ cd Buy4Chai && npm install && npm run dev
 
 Should take about 10 minutes if you already have a gateway account.
 
+### Using Razorpay? One more step
+
+Razorpay automatically refunds payments that have no order ID, and creating one needs your secret key. The repo includes two small Vercel functions that handle this. To turn them on:
+
+1. In Vercel, open your project → **Settings → Environment Variables**.
+2. Add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` (Razorpay Dashboard → Account & Settings → API Keys).
+3. Redeploy.
+
+Never put the secret in `chai.config.js` or in a commit. Until this is set up, the Razorpay button shows a short message and charges nothing. Details are in [`docs/gateway.md`](./docs/gateway.md#razorpay-tier-2--dynamic-sdk).
+
+UPI, payment links and Dodo need no server and work on any static host.
+
 > [!NOTE]
 > Check the [AI setup section](#ai-powered-setup) below if you'd rather have an AI agent handle your config. The [tutorial video](#tutorial) walks through the full flow if you want to see it first.
 >
@@ -133,7 +145,7 @@ Here's what you're actually working with:
 
 **Security**
 
-- **Public keys only** - the config only needs your public key ID. Safe to commit, safe to leave public.
+- **Public keys only** - the config only needs your public key ID. Safe to commit, safe to leave public. The Razorpay secret lives in your Vercel environment variables, never in the page.
 - **Wizard lockdown** - flip one toggle to disable the setup wizard once you're done.
 - **Route protection** - the `/#setup` route requires a key only you know.
 
@@ -288,7 +300,7 @@ This started as a fix for Indian developers who couldn't use Stripe. But the sam
 <tr>
 <td valign="top" width="55%">
 
-React 18, Vite, Tailwind CSS, Framer Motion. Fully static - no server.
+React 18, Vite, Tailwind CSS, Framer Motion. Static, with two optional serverless functions for Razorpay.
 
 - **[Master Manifesto](docs/master.md)** - the why behind the project and the roadmap
 - **[Design System](docs/design.md)** - tokens and component structure
